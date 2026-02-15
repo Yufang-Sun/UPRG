@@ -11,7 +11,7 @@ namespace UPRG
     typedef std::pair<float, int> PFI;
 
     template <typename dist_t>
-    class iRangeGraph_Build
+    class UPRG_Build
     {
     public:
         size_t max_threads = 32;
@@ -43,7 +43,7 @@ namespace UPRG
         std::function<int(int layer, int max_depth)> dynamic_M; 
         
 
-        iRangeGraph_Build(DataLoader *store, int M_out = 32, int ef_c = 400, float alpha_val = 0.1, int M_min_val = 8, int split_ways_val = 2)
+        UPRG_Build(DataLoader *store, int M_out = 32, int ef_c = 400, float alpha_val = 0.1, int M_min_val = 8, int split_ways_val = 2)
             : storage(store), split_ways(split_ways_val), M(M_out), ef_construction(ef_c), alpha(alpha_val), M_min(M_min_val)
         {
             space = new hnswlib::L2Space(storage->Dim);
@@ -476,7 +476,7 @@ namespace UPRG
                         threads.clear();
                     }
                     TreeNode *u = level_nodes[layer][i];
-                    threads.emplace_back(std::thread(&iRangeGraph_Build<dist_t>::process_node, this, u));
+                    threads.emplace_back(std::thread(&UPRG_Build<dist_t>::process_node, this, u));
                 }
                 for (auto &thread : threads)
                 {

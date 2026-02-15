@@ -79,7 +79,7 @@ int main(int argc, char **argv)
 
     UPRG::DataLoader storage;
     storage.LoadData(paths["data_vector"]);
-    UPRG::iRangeGraph_Build<float> index(&storage, M, ef_construction, alpha, M_min, split_ways);
+    UPRG::UPRG_Build<float> index(&storage, M, ef_construction, alpha, M_min, split_ways);
     index.max_threads = threads;
     index.buildandsave(paths["index_save"]);
 
