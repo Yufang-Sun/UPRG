@@ -1,4 +1,4 @@
-# UPRG: Universal Proximity Range Graph
+# UPRG: Unified Proximity Range Graph
 
 UPRG is a graph-based index for range-filtering approximate nearest-neighbor
 search (RFANNS) in high-dimensional vector datasets.
