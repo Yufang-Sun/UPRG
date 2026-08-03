@@ -1,115 +1,145 @@
 # UPRG: Universal Proximity Range Graph
 
-Space-efficient graph-based index for Range-Filtering Approximate Nearest Neighbor Search (RFANNS) in high-dimensional spaces.
+UPRG is a graph-based index for range-filtering approximate nearest-neighbor
+search (RFANNS) in high-dimensional vector datasets.
 
-## Quick Start
+The current implementation supports one numeric filter attribute. Data vectors
+must be sorted in ascending attribute order; each vector's row position is its
+filterable ID.
 
-### Build
+## Build
+
+Requirements:
+
+- Linux on x86-64
+- A C++17 compiler
+- CMake 3.16 or newer
 
 ```bash
-mkdir build && cd build && cmake .. && make
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
 ```
 
-### Construct Index
+The build produces:
 
-#### Parameters:
+- `build/buildindex`: construct a UPRG index
+- `build/search`: evaluate a list of search `ef` values
+- `build/group_recall`: report detailed metrics for one configuration
 
-**`--data_path`**: The input data over which to build an index, in .bin format. The first 4 bytes represent number of points as integer. The next 4 bytes represent the dimension of data as integer. The following `n*d*sizeof(float)` bytes contain the contents of the data one data point at a time. The data points should be already sorted in ascending order by the attribute.
+Use `--help` to display the current options for any executable.
 
-**`--index_file`**: The constructed index will be saved to this file, in .bin format.
+## Vector format
 
-**`--M`**: The degree of the graph index.
+Data and query files use the following native-endian binary layout:
 
-**`--M_min`**: Minimum degree constraint for all layers (default: 8).
+```text
+int32 vector_count
+int32 dimension
+float32 vectors[vector_count][dimension]
+```
 
-**`--alpha`**: Dynamic M reduction coefficient for different layers (default: 0.1).
+Data vectors must be sorted by the filter attribute. Query vectors do not need
+attribute sorting.
 
-**`--ef_construction`**: The size of result set during index building.
+## Construct an index
 
-**`--threads`**: The number of threads for index building.
-
-**`--ways`**: Split factor for the segment tree (number of child segments per node). Must be `>= 2`.
-
-#### Command:
 ```bash
-./tests/buildindex --data_path [path to data points] \
-                   --index_file [file path to save index] \
-                   --M [integer] \
-                   --ef_construction [integer] \
-                   --threads [integer] \
-                   --alpha [float] \
-                   --M_min [integer] \
-                   --ways [integer]
+./build/buildindex \
+  --data_path /path/to/data.bin \
+  --index_file /path/to/index.bin \
+  --M 32 \
+  --M_min 8 \
+  --alpha 0.1 \
+  --ef_construction 100 \
+  --threads 1
 ```
 
-#### Example:
+Required options:
+
+| Option | Meaning |
+| --- | --- |
+| `--data_path` | Attribute-sorted input vectors |
+| `--index_file` | Output index path |
+| `--M` | Maximum graph degree |
+| `--ef_construction` | Construction candidate-list size |
+| `--threads` | Number of construction workers |
+
+Optional options:
+
+| Option | Default | Meaning |
+| --- | ---: | --- |
+| `--M_min` | `8` | Minimum dynamic graph degree |
+| `--alpha` | `0.1` | Layer-dependent degree reduction coefficient |
+| `--ways` | `2` | Segment-tree fanout |
+
+## Range and ground-truth files
+
+If the range prefix is `/path/to/range/range`, suffix `9` reads
+`/path/to/range/range9.bin`. Each range file stores one inclusive `int32`
+`(left, right)` pair per query.
+
+The matching ground-truth file stores ten `int32` nearest-neighbor IDs per
+query. It uses the same suffix convention.
+
+## Search an index
+
 ```bash
-./tests/buildindex --data_path data.bin \
-                   --index_file index.bin \
-                   --M 32 \
-                   --ef_construction 400 \
-                   --threads 16 \
-                   --alpha 0.1 \
-                   --M_min 8 \
-                   --ways 2
+./build/search \
+  --data_path /path/to/data.bin \
+  --query_path /path/to/query.bin \
+  --range_saveprefix /path/to/range/range \
+  --groundtruth_saveprefix /path/to/groundtruth/gt \
+  --index_file /path/to/index.bin \
+  --result_saveprefix /path/to/results/uprg_ \
+  --M 32 \
+  --M_min 8 \
+  --alpha 0.1
 ```
 
-### Search
+Required options:
 
-#### Parameters:
+| Option | Meaning |
+| --- | --- |
+| `--data_path` | Data vectors used to construct the index |
+| `--query_path` | Query vectors |
+| `--range_saveprefix` | Range-file prefix |
+| `--groundtruth_saveprefix` | Ground-truth-file prefix |
+| `--index_file` | Input UPRG index |
+| `--result_saveprefix` | Output CSV prefix |
+| `--M` | Base query degree, normally matching index construction |
 
-**`--data_path`**: The data points over which the index is built, in .bin format. The first 4 bytes represent number of points as integer. The next 4 bytes represent the dimension of data as integer. The following `n*d*sizeof(float)` bytes contain the contents of the data one data point at a time. The data points should be already sorted in ascending order by the attribute.
+Optional options:
 
-**`--query_path`**: The query vectors, in .bin format. The first 4 bytes represent number of points as integer. The next 4 bytes represent the dimension of data as integer. The following `n*d*sizeof(float)` bytes contain the contents of the query one query point at a time.
+| Option | Default | Meaning |
+| --- | ---: | --- |
+| `--M_min` | `8` | Minimum dynamic query degree |
+| `--alpha` | `0.1` | Dynamic query degree coefficient |
+| `--suffixes` | `0..9,17` | Comma-separated range suffixes |
+| `--ef_list` | Built-in sweep | Comma-separated search `ef` values |
+| `--strict_edge_budget` | Disabled | Count every inspected in-range edge against the budget |
+| `--generate_groundtruth` | Disabled | Generate exact top-10 ground truth before search |
 
-**`--range_saveprefix`**: The path of folder where query range files will be saved.
+When `--suffixes` is omitted, search reads range and ground-truth files for
+suffixes `0` through `9`, followed by suffix `17`. All corresponding files must
+exist. To query only selected files, use for example:
 
-**`--groundtruth_saveprefix`**: The path of folder where groundtruth files will be saved.
-
-**`--index_file`**: The file path where the constructed index is saved, in .bin format.
-
-**`--result_saveprefix`**: The path of folder where result files will be saved.
-
-**`--M`**: The degree of the graph index. It should equal the 'M' used for constructing index.
-
-**`--M_min`**: Minimum dynamic M value for query processing (default: 8).
-
-**`--alpha`**: Dynamic M reduction coefficient for query processing (default: 0.10).
-
-#### Command:
 ```bash
-./tests/search --data_path [path to data points] \
-               --query_path [path to query points] \
-               --range_saveprefix [folder path to save query ranges] \
-               --groundtruth_saveprefix [folder path to save groundtruth] \
-               --index_file [path of the index file] \
-               --result_saveprefix [folder path to save results] \
-               --M [integer] \
-               --M_min [integer] \
-               --alpha [float]
+--suffixes 5,8,9,17
 ```
 
-#### Example:
-```bash
-./tests/search --data_path data.bin \
-               --query_path query.bin \
-               --range_saveprefix range \
-               --groundtruth_saveprefix gt \
-               --index_file index.bin \
-               --result_saveprefix result \
-               --M 32 \
-               --M_min 8 \
-               --alpha 0.10
+The output file for suffix `9` is `<result_saveprefix>9.csv`. Each row contains:
+
+```text
+ef,recall,qps,average_distance_computations,average_hops
 ```
 
-## Datasets
+## Datasets used in experiments
 
-| Dataset | Vector Type | Dimensions | Attribute Type |
-|---------|-------------|------------|----------------|
-| [DEEP](https://research.yandex.com/blog/benchmarks-for-billion-scale-similarity-search)  | Image | 96 | uniform random |
-| [Glove](https://nlp.stanford.edu/projects/glove/) | Text | 200 | uniform random |
-| [Redcaps](https://redcaps.xyz/) | Multi-modality | 512 | timestamp |
-| [WIT-Image](https://github.com/google-research-datasets/wit) | Image | 2,048 | image size |
-| [YouTube-Audio](https://research.google.com/youtube8m/download.html) | Audio | 128 | publish time |
-| [YouTube-RGB](https://research.google.com/youtube8m/download.html) | Video | 1,024 | # of comments |
-| [LAION](https://laion.ai/blog/laion-400-open-dataset/) | Image | 512 | uniform random |
+| Dataset | Vector type | Dimension | Filter attribute |
+| --- | --- | ---: | --- |
+| [DEEP](https://research.yandex.com/blog/benchmarks-for-billion-scale-similarity-search) | Image | 96 | Synthetic uniform |
+| [GloVe](https://nlp.stanford.edu/projects/glove/) | Text | 200 | Synthetic uniform |
+| [RedCaps](https://redcaps.xyz/) | Multimodal | 512 | Timestamp |
+| [WIT](https://github.com/google-research-datasets/wit) | Image | 2,048 | Image size |
+| [YouTube-8M](https://research.google.com/youtube8m/download.html) | Audio / video | 128 / 1,024 | Publish time / comments |
+| [LAION](https://laion.ai/blog/laion-400-open-dataset/) | Image | 512 | Synthetic uniform |
