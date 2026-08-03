@@ -3,9 +3,6 @@
 UPRG is a graph-based index for range-filtering approximate nearest-neighbor
 search (RFANNS) in high-dimensional vector datasets.
 
-The current implementation supports one numeric filter attribute. Data vectors
-must be sorted in ascending attribute order; each vector's row position is its
-filterable ID.
 
 ## Build
 
