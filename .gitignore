@@ -1,0 +1,28 @@
+# Build systems and editor state
+/build/
+/build-*/
+/cmake-build-*/
+/.cache/
+/.vscode/
+/.idea/
+
+# Local experiment artifacts
+/data/
+/datasets/
+/indexes/
+/logs/
+/results/
+*.bin
+*.csv
+*.log
+*.out
+
+# Native build artifacts
+*.a
+*.o
+*.so
+*.dylib
+*.exe
+
+# OS metadata
+.DS_Store
